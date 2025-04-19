@@ -8,7 +8,6 @@ use App\Http\Controllers\Admin\TransactionController as AdminTransactionControll
 use App\Http\Controllers\Staff\DashboardController as StaffDashboardController;
 use App\Http\Controllers\Staff\ProductController as StaffProductController;
 use App\Http\Controllers\Staff\TransactionController as StaffTransactionController;
-use App\Http\Controllers\POSController;
 use Illuminate\Support\Facades\Route;
 
 // Redirect root to login
@@ -38,6 +37,9 @@ Route::middleware(['auth'])->group(function () {
         // Transactions Management
         Route::resource('transactions', AdminTransactionController::class)
             ->except(['create', 'store', 'edit', 'update']);
+
+        Route::get('transactions/{transaction}/print', [AdminTransactionController::class, 'printReceipt'])
+            ->name('transactions.print');
     });
 
     // Staff Routes
@@ -54,6 +56,7 @@ Route::middleware(['auth'])->group(function () {
         Route::prefix('transactions')->name('transactions.')->group(function () {
             Route::get('/', [StaffTransactionController::class, 'index'])->name('index');
             Route::get('create', [StaffTransactionController::class, 'create'])->name('create');
+            Route::get('export', [StaffTransactionController::class, 'export'])->name('export');
             Route::get('search', [StaffTransactionController::class, 'search'])->name('search');
             Route::post('cart/add', [StaffTransactionController::class, 'addToCart'])->name('cart.add');
             Route::delete('cart/remove', [StaffTransactionController::class, 'removeFromCart'])->name('cart.remove');
@@ -62,8 +65,9 @@ Route::middleware(['auth'])->group(function () {
             Route::get('member/check', [StaffTransactionController::class, 'checkMember'])->name('member.check');
             Route::post('member/store', [StaffTransactionController::class, 'storeMember'])->name('member.store');
             Route::get('{transaction}', [StaffTransactionController::class, 'show'])->name('show');
+            Route::get('/{transaction}/print', [StaffTransactionController::class, 'printReceipt'])
+                ->name('print');
         });
-        Route::get('transactions/check-member/{phone}', [StaffTransactionController::class, 'checkMember']);
     });
 });
 

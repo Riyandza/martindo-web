@@ -48,6 +48,7 @@
     </div>
 </div>
 
+
 @push('scripts')
     @include('staff.transactions.partials.transaction-scripts')
 @endpush

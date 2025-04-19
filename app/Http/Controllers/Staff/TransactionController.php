@@ -10,15 +10,27 @@ use App\Models\DetailSale;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
+use App\Exports\TransactionsExport;
+use Maatwebsite\Excel\Facades\Excel;
+use Barryvdh\DomPDF\Facade\Pdf;
 
 class TransactionController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
+        $search = $request->search;
+        $entries = $request->entries ?? 10;
+
         $transactions = Sale::with(['customer', 'staff'])
-            ->where('staff_id', auth()->id())
+            ->when($search, function($query) use ($search) {
+                return $query->where('id', 'like', "%{$search}%")
+                    ->orWhereHas('customer', function($q) use ($search) {
+                        $q->where('name', 'like', "%{$search}%");
+                    });
+            })
             ->latest()
-            ->paginate(10);
+            ->paginate($entries)
+            ->withQueryString();
 
         return view('staff.transactions.index', compact('transactions'));
     }
@@ -172,32 +184,12 @@ class TransactionController extends Controller
         }
     }
 
-    public function show($id)
+    public function show(Sale $transaction)
     {
-        $transaction = Sale::with(['details.product', 'customer', 'staff'])
-            ->findOrFail($id);
-
-        // Convert sale_date to Carbon instance if it's a string
-        if (is_string($transaction->sale_date)) {
-            $transaction->sale_date = Carbon::parse($transaction->sale_date);
-        }
-
-        // Debug info
-        \Log::info('Debug Transaction Data:', [
-            'transaction_id' => $transaction->id,
-            'sale_date' => $transaction->sale_date,
-            'staff_id' => $transaction->staff_id,
-            'details_count' => $transaction->details->count(),
-            'raw_details' => $transaction->details->toArray(),
-        ]);
-
-        // Format data untuk view
         $data = [
             'transaction' => $transaction,
-            'transaction_date' => $transaction->sale_date instanceof Carbon
-                ? $transaction->sale_date->format('d M Y H:i')
-                : '-',
-            'cashier_name' => optional($transaction->staff)->name ?? '-',
+            'transaction_date' => $transaction->created_at->setTimezone('Asia/Jakarta')->format('d M Y H:i:s'), // Format with correct timezone
+            'cashier_name' => $transaction->staff->name,
             'customer_type' => $transaction->customer ? 'Member' : 'Non-Member',
             'customer_info' => $transaction->customer ? [
                 'name' => $transaction->customer->name,
@@ -212,7 +204,9 @@ class TransactionController extends Controller
                     'sub_total' => $detail->sub_total
                 ];
             })->toArray(),
-            'total' => $transaction->total_price ?? 0,
+            'subtotal' => $transaction->total_price + ($transaction->point_used ?? 0),
+            'point_used' => $transaction->point_used,
+            'total' => $transaction->total_price ?? 0,  
             'paid_amount' => $transaction->total_pay ?? 0,
             'change' => $transaction->total_return ?? 0
         ];
@@ -278,13 +272,75 @@ class TransactionController extends Controller
         ]);
     }
 
-    public function checkMember($phone)
+    public function checkMember(Request $request)
     {
-        $customer = Customer::where('no_telp', $phone)->first();
+        try {
+            $phone = $request->query('phone');
+            
+            if (!$phone) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Phone number is required'
+                ], 400);
+            }
 
-        return response()->json([
-            'customer' => $customer,
-            'isNewMember' => $customer ? false : true
-        ]);
+            $customer = Customer::where('no_telp', $phone)
+                ->select('id', 'name', 'no_telp', 'poin')
+                ->first();
+
+            return response()->json([
+                'success' => true,
+                'customer' => $customer,
+                'isNewMember' => is_null($customer)
+            ]);
+        } catch (\Exception $e) {
+            \Log::error('Member check error: ' . $e->getMessage());
+            return response()->json([
+                'success' => false,
+                'message' => 'Error checking member status'
+            ], 500);
+        }
+    }
+
+    public function export() 
+    {
+        try {
+            return Excel::download(
+                new TransactionsExport, 
+                'transactions-' . now()->format('Y-m-d') . '.xlsx'
+            );
+        } catch (\Exception $e) {
+            return back()->with('error', 'Failed to export transactions: ' . $e->getMessage());
+        }
+    }
+
+    public function printReceipt(Sale $transaction)
+    {
+        $data = [
+            'transaction' => $transaction,
+            'transaction_date' => $transaction->created_at->setTimezone('Asia/Jakarta')->format('d M Y H:i:s'),
+            'cashier_name' => $transaction->staff->name,
+            'customer_info' => $transaction->customer ? [
+                'name' => $transaction->customer->name,
+                'phone' => $transaction->customer->no_telp,
+                'points' => $transaction->customer->poin
+            ] : null,
+            'details' => $transaction->details->map(function($detail) {
+                return [
+                    'product_name' => optional($detail->product)->name ?? 'Product Deleted',
+                    'price' => optional($detail->product)->price ?? 0,
+                    'amount' => $detail->amount,
+                    'sub_total' => $detail->sub_total
+                ];
+            })->toArray(),
+            'total' => $transaction->total_price,
+            'paid_amount' => $transaction->total_pay,
+            'change' => $transaction->total_return
+        ];
+
+        $pdf = PDF::loadView('staff.transactions.pdf.receipt', compact('data'));
+        $pdf->setPaper('a5', 'portrait');
+        
+        return $pdf->stream("receipt-{$transaction->id}.pdf");
     }
 }

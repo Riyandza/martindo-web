@@ -10,7 +10,7 @@
                    name="search"
                    value="{{ $search }}"
                    placeholder="Search users..."
-                   class="flex-1 rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
+                   class="flex-1 rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50 p-2">
             <button type="submit" class="bg-indigo-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700">
                 Search
             </button>
@@ -72,9 +72,9 @@
                                           class="inline-block">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit"
-                                                class="text-red-600 hover:text-red-900"
-                                                onclick="return confirm('Are you sure you want to delete this user?')">
+                                        <button type="button"
+                                            onclick="confirmDelete('delete-form-{{ $user->id }}')"
+                                            class="text-red-600 hover:text-red-900">
                                             Delete
                                         </button>
                                     </form>

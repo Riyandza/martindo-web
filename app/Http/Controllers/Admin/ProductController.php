@@ -40,15 +40,18 @@ class ProductController extends Controller
         if ($request->hasFile('image')) {
             $image = $request->file('image');
             $imageName = time() . '.' . $image->getClientOriginalExtension();
-            $image->storeAs('public/products', $imageName);
-            // $path = $request->file('image')->storeAs('products', $imageName, 'public');
-            $validated['image'] = 'products/' . $imageName;
+            $path = $request->file('image')->storeAs('products', $imageName, 'public');
+            $validated['image'] = $path;
         }
 
         Product::create($validated);
 
         return redirect()->route('admin.products.index')
-            ->with('success', 'Product created successfully.');
+            ->with('swal', [
+                'icon' => 'success',
+                'title' => 'Success!',
+                'text' => 'Product created successfully.'
+            ]);
     }
 
     public function edit(Product $product)
@@ -68,30 +71,40 @@ class ProductController extends Controller
         if ($request->hasFile('image')) {
             // Delete old image
             if ($product->image) {
-                Storage::delete('public/' . $product->image);
+                Storage::disk('public')->delete($product->image);
             }
 
             $image = $request->file('image');
             $imageName = time() . '.' . $image->getClientOriginalExtension();
-            $image->storeAs('public/products', $imageName);
-            $validated['image'] = 'products/' . $imageName;
+            // Simpan file ke storage/app/public/products
+            $path = $request->file('image')->storeAs('products', $imageName, 'public');
+            // Simpan nama file ke database
+            $validated['image'] = $path;
         }
 
         $product->update($validated);
 
         return redirect()->route('admin.products.index')
-            ->with('success', 'Product updated successfully.');
+            ->with('swal', [
+                'icon' => 'success',
+                'title' => 'Success!',
+                'text' => 'Product updated successfully.'
+            ]);
     }
 
     public function destroy(Product $product)
     {
         if ($product->image) {
-            Storage::delete('public/' . $product->image);
+            Storage::disk('public')->delete($product->image);
         }
 
         $product->delete();
 
         return redirect()->route('admin.products.index')
-            ->with('success', 'Product deleted successfully.');
+            ->with('swal', [
+                'icon' => 'success',
+                'title' => 'Success!',
+                'text' => 'Product deleted successfully.'
+            ]);
     }
 }

@@ -12,7 +12,7 @@
                        name="search"
                        value="{{ $search }}"
                        placeholder="Search by customer or staff name..."
-                       class="w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
+                       class="w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50 p-2">
             </div>
 
             <!-- Date Filter -->
@@ -20,13 +20,13 @@
                 <input type="date"
                        name="date"
                        value="{{ $dateFilter }}"
-                       class="w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
+                       class="w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50 p-2">
             </div>
 
             <!-- Staff Filter -->
             <div>
                 <select name="staff"
-                        class="w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
+                        class="w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50 p-2">
                     <option value="">All Staff</option>
                     @foreach($staffMembers as $staff)
                         <option value="{{ $staff->id }}" {{ $staffFilter == $staff->id ? 'selected' : '' }}>
@@ -85,14 +85,18 @@
                             <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
                                 <a href="{{ route('admin.transactions.show', $transaction) }}"
                                    class="text-indigo-600 hover:text-indigo-900 mr-3">View</a>
-                                <form action="{{ route('admin.transactions.destroy', $transaction) }}"
+                                <a href="{{ route('admin.transactions.print', $transaction) }}"
+                                   target="_blank"
+                                   class="text-green-600 hover:text-green-900 mr-3">Print</a>
+                                <form id="delete-form-{{ $transaction->id }}" 
+                                      action="{{ route('admin.transactions.destroy', $transaction) }}"
                                       method="POST"
                                       class="inline-block">
                                     @csrf
                                     @method('DELETE')
-                                    <button type="submit"
-                                            class="text-red-600 hover:text-red-900"
-                                            onclick="return confirm('Are you sure you want to delete this transaction?')">
+                                    <button type="button"
+                                            onclick="confirmDelete('delete-form-{{ $transaction->id }}')"
+                                            class="text-red-600 hover:text-red-900">
                                         Delete
                                     </button>
                                 </form>

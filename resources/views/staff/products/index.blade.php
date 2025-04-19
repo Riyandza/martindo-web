@@ -84,4 +84,21 @@
         </div>
     </div>
 </div>
+
+@foreach($products as $product)
+    @if($product->stock <= 10)
+        <script>
+        Swal.fire({
+            icon: 'warning',
+            title: 'Low Stock Alert!',
+            text: 'Product {{ $product->name }} is running low on stock ({{ $product->stock }} remaining)',
+            toast: true,
+            position: 'top-end',
+            showConfirmButton: false,
+            timer: 3000
+        });
+        </script>
+    @endif
+@endforeach
+
 @endsection

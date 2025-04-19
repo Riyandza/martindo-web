@@ -16,8 +16,11 @@
             <div class="bg-gray-50 rounded-lg p-4 space-y-2">
                 <h2 class="text-lg font-medium text-gray-900 mb-4">Transaction Details</h2>
                 <p><span class="font-medium">Transaction ID:</span> #{{ $data['transaction']->id ?? '-' }}</p>
-                <p><span class="font-medium">Date:</span> {{ $data['transaction_date'] }}</p>
+                <p><span class="font-medium">Date:</span> {{ $data['transaction']->formatted_date }}</p>
                 <p><span class="font-medium">Cashier:</span> {{ $data['cashier_name'] }}</p>
+                @if($data['transaction']->point_used > 0)
+                    <p><span class="font-medium">Points Used:</span> {{ number_format($data['transaction']->point_used, 0, ',', '.') }} </p>
+                @endif
             </div>
 
             <!-- Customer Information -->
@@ -26,7 +29,7 @@
                 @if($data['customer_info'])
                     <p><span class="font-medium">Name:</span> {{ $data['customer_info']['name'] }}</p>
                     <p><span class="font-medium">Phone:</span> {{ $data['customer_info']['phone'] }}</p>
-                    <p><span class="font-medium">Points:</span> {{ $data['customer_info']['points'] }}</p>
+                    <p><span class="font-medium">Points Earned:</span> {{ $data['customer_info']['points'] }}</p>
                 @else
                     <p class="text-gray-600">Non-Member Transaction</p>
                 @endif
@@ -81,7 +84,17 @@
             <h2 class="text-lg font-medium text-gray-900 mb-4">Payment Details</h2>
             <div class="space-y-2">
                 <div class="flex justify-between">
-                    <span class="font-medium">Total:</span>
+                    <span class="font-medium">Subtotal:</span>
+                    <span>Rp {{ number_format($data['total'] + ($data['transaction']->point_used ?? 0), 0, ',', '.') }}</span>
+                </div>
+                @if(isset($data['transaction']->point_used) && $data['transaction']->point_used > 0)
+                <div class="flex justify-between text-green-600">
+                    <span class="font-medium">Points Discount:</span>
+                    <span>- Rp {{ number_format($data['transaction']->point_used, 0, ',', '.') }}</span>
+                </div>
+                @endif
+                <div class="flex justify-between font-bold">
+                    <span>Total:</span>
                     <span>Rp {{ number_format($data['total'], 0, ',', '.') }}</span>
                 </div>
                 <div class="flex justify-between">
@@ -96,9 +109,11 @@
         </div>
 
         <div class="mt-6 text-right">
-            <button onclick="window.print()" class="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700">
-                Print Receipt
-            </button>
+            <a href="{{ route('staff.transactions.print', $data['transaction']->id) }}" 
+                target="_blank"
+                class="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700">
+                    Print Receipt
+            </a>
         </div>
     </div>
 </div>

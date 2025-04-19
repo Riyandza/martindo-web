@@ -101,15 +101,40 @@ function updateCartDisplay() {
 }
 
 // Handle member type change
-function handleMemberTypeChange(type) {
-    const memberForm = document.getElementById('memberForm');
+document.getElementById('memberType').addEventListener('change', function(e) {
+    const memberFields = document.getElementById('memberFields');
     const newMemberForm = document.getElementById('newMemberForm');
     const pointsSection = document.getElementById('pointsSection');
+    const memberPointsInfo = document.getElementById('memberPointsInfo');
 
-    memberForm.classList.toggle('hidden', type === 'non-member');
-    newMemberForm.classList.toggle('hidden', type !== 'new-member');
-    pointsSection.classList.toggle('hidden', type === 'non-member');
-}
+    // Reset form fields
+    document.getElementById('memberPhone').value = '';
+    document.getElementById('memberName').value = '';
+    currentMember = null;
+
+    switch(e.target.value) {
+        case 'non-member':
+            memberFields.classList.add('hidden');
+            newMemberForm.classList.add('hidden');
+            pointsSection.classList.add('hidden');
+            memberPointsInfo.classList.add('hidden');
+            break;
+        case 'member':
+            memberFields.classList.remove('hidden');
+            newMemberForm.classList.add('hidden');
+            // Points section will be shown only after member verification
+            pointsSection.classList.add('hidden');
+            memberPointsInfo.classList.add('hidden');
+            break;
+        case 'new-member':
+            memberFields.classList.remove('hidden');
+            newMemberForm.classList.remove('hidden');
+            // New members shouldn't see points section
+            pointsSection.classList.add('hidden');
+            memberPointsInfo.classList.add('hidden');
+            break;
+    }
+});
 
 // Handle member type change
 document.getElementById('memberType').addEventListener('change', async function(e) {
@@ -136,20 +161,39 @@ document.getElementById('memberType').addEventListener('change', async function(
 document.getElementById('memberPhone').addEventListener('blur', async function(e) {
     if (document.getElementById('memberType').value === 'member') {
         const phone = e.target.value;
+        if (!phone) return;
+
         try {
-            const response = await fetch(`/staff/transactions/check-member/${phone}`);
+            // Gunakan URLSearchParams untuk membuat query string
+            const params = new URLSearchParams({ phone: phone });
+            const response = await fetch(`{{ route('staff.transactions.member.check') }}?${params}`, {
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
+                }
+            });
+
+            if (!response.ok) {
+                throw new Error('Network response was not ok');
+            }
+
             const data = await response.json();
 
-            if (data.customer) {
-                currentMember = data.customer;
-                document.getElementById('pointsAmount').textContent = data.customer.poin;
-                document.getElementById('memberPointsInfo').classList.remove('hidden');
-                document.getElementById('pointsSection').classList.remove('hidden');
-            } else {
-                showAlert('Member not found', 'error');
-                currentMember = null;
-                document.getElementById('memberPointsInfo').classList.add('hidden');
-                document.getElementById('pointsSection').classList.add('hidden');
+            if (data.success) {
+                if (data.customer) {
+                    currentMember = data.customer;
+                    document.getElementById('memberPoints').textContent = data.customer.poin;
+                    document.getElementById('memberPointsInfo').classList.remove('hidden');
+                    document.getElementById('pointsSection').classList.toggle('hidden', !data.customer.poin);
+                    
+                    showAlert(`Welcome back, ${data.customer.name}!`, 'success');
+                } else {
+                    showAlert('Member not found', 'error');
+                    currentMember = null;
+                    document.getElementById('memberPointsInfo').classList.add('hidden');
+                    document.getElementById('pointsSection').classList.add('hidden');
+                }
             }
         } catch (error) {
             console.error('Error:', error);
@@ -157,30 +201,6 @@ document.getElementById('memberPhone').addEventListener('blur', async function(e
         }
     }
 });
-
-// Check member
-async function checkMember(phone) {
-    const response = await fetch(`{{ route('staff.transactions.member.check') }}?phone=${phone}`);
-    const data = await response.json();
-
-    const memberInfo = document.getElementById('memberInfo');
-    const pointsSection = document.getElementById('pointsSection');
-    const pointsInfo = document.getElementById('pointsInfo');
-
-    if (data.member) {
-        currentMember = data.member;
-        memberInfo.innerHTML = `
-            <p class="font-medium">${data.member.name}</p>
-            <p class="text-sm text-gray-600">Points: ${data.member.points}</p>
-        `;
-        memberInfo.classList.remove('hidden');
-        pointsInfo.classList.add('hidden');
-    } else {
-        currentMember = null;
-        memberInfo.classList.add('hidden');
-        pointsInfo.classList.remove('hidden');
-    }
-}
 
 function calculateChange(amount) {
     const total = calculateTotal();
@@ -221,8 +241,20 @@ async function processCheckout() {
             products: products,
             member_type: memberType,
             payment_amount: parseFloat(paymentAmount),
-            use_points: false
+            use_points: false // default value
         };
+
+        if (memberType === 'member' && currentMember) {
+            const usePointsElement = document.getElementById('usePoints');
+            data.use_points = usePointsElement && usePointsElement.checked;
+            
+            // Debug log
+            console.log('Checkout data:', {
+                memberPoints: currentMember.poin,
+                usePoints: data.use_points,
+                total: calculateTotal()
+            });
+        }
 
         // Handle member data
         if (memberType !== 'non-member') {
@@ -240,12 +272,16 @@ async function processCheckout() {
                     return;
                 }
                 data.customer_name = name;
+                // Ensure points are not used for new members
+                data.use_points = false;
             }
 
-            // Handle points
-            const usePointsElement = document.getElementById('usePoints');
-            if (usePointsElement && usePointsElement.checked) {
-                data.use_points = true;
+            // Handle points only for existing members
+            if (memberType === 'member' && currentMember) {
+                const usePointsElement = document.getElementById('usePoints');
+                if (usePointsElement && usePointsElement.checked) {
+                    data.use_points = true;
+                }
             }
         }
 
@@ -319,8 +355,8 @@ function calculateTotal() {
 
     // Apply points discount if applicable (1 point = Rp 1)
     let pointsDiscount = 0;
-    const usePoints = document.getElementById('usePoints')?.checked;
-    if (usePoints && currentMember) {
+    const usePoints = document.getElementById('usePoints');
+    if (usePoints && usePoints.checked && currentMember && currentMember.poin > 0) {
         pointsDiscount = Math.min(subtotal, currentMember.poin); // Cannot exceed subtotal
     }
 
@@ -334,6 +370,12 @@ function calculateTotal() {
     const totalElement = document.getElementById('total');
     if (totalElement) {
         totalElement.textContent = formatter.format(total);
+    }
+
+    // Update subtotal display
+    const subtotalElement = document.getElementById('subtotal');
+    if (subtotalElement) {
+        subtotalElement.textContent = formatter.format(subtotal);
     }
 
     return total;
@@ -361,12 +403,26 @@ function handlePointsChange(checkbox) {
         return;
     }
 
-    updateTotal();
+    if (currentMember.poin <= 0) {
+        checkbox.checked = false;
+        showAlert('Member has no points!', 'error');
+        return;
+    }
+
+    // Recalculate total with points discount
+    calculateTotal();
 
     // Reset payment amount when points usage changes
     document.getElementById('paymentAmount').value = '';
-    document.getElementById('changeAmount').textContent = 'Change: Rp 0';
+    document.getElementById('changeAmount').textContent = 'Change: ' + formatter.format(0);
     document.getElementById('checkoutBtn').disabled = true;
+
+    // Debug log
+    console.log('Points usage changed:', {
+        checked: checkbox.checked,
+        memberPoints: currentMember.poin,
+        newTotal: calculateTotal()
+    });
 }
 
 // Update other fetch calls to include CSRF token

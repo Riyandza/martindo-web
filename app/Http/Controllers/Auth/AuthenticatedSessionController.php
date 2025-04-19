@@ -25,10 +25,17 @@ class AuthenticatedSessionController extends Controller
     public function store(LoginRequest $request): RedirectResponse
     {
         $request->authenticate();
-
         $request->session()->regenerate();
+        
+        $role = Auth::user()->role;
+        $route = $role === 'admin' ? 'admin.dashboard' : 'staff.dashboard';
 
-        return redirect()->intended(route('dashboard', absolute: false));
+        return redirect()->intended(route($route))
+            ->with('swal', [
+                'icon' => 'success',
+                'title' => 'Welcome Back!', 
+                'text' => 'You have successfully logged in as ' . ucfirst($role)
+            ]);
     }
 
     /**
