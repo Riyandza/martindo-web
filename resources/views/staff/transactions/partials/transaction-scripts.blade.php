@@ -217,7 +217,7 @@ async function processCheckout() {
         const memberType = document.getElementById('memberType').value;
         const paymentAmount = document.getElementById('paymentAmount').value;
 
-        // Validate payment amount
+        // Validate payment amount  
         const total = calculateTotal();
         if (!paymentAmount || parseFloat(paymentAmount) < total) {
             showAlert('Payment amount must be greater than or equal to total', 'error');
